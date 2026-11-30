@@ -1,6 +1,6 @@
 // Quiz de perguntas e respostas (4 alternativas, 3 erros, 3 dicas, 3 pulos).
 // Usa js/banco-palavras.js: a pergunta é o campo opcional "pergunta"; sem ele, usa a "dica" da palavra.
-// v1.0.0
+// v1.1.0: a pergunta é só a dica; alternativas erradas do mesmo tipo e sem dicas parecidas
 (() => {
 "use strict";
 
@@ -33,6 +33,18 @@ const normalizar = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpp
 const qtdLetras = p => p.replace(/[^A-Z]/g, "").length;
 const faixa = p => { const n = qtdLetras(p); return n <= 8 ? "facil" : n <= 12 ? "medio" : "dificil"; };
 
+// Comparação de dicas: termos significativos (radical de 6 letras) e "tipo" (1ª palavra da dica: banda, instrumento, livro...)
+const PARADAS = new Set("de da do das dos e a o as os em um uma que para por com no na nos nas ao aos se ou como mais entre sobre sem sua seu suas seus ser foi sao quando onde qual pelo pela".split(" "));
+const limpar = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+const termos = s => new Set(limpar(s).split(" ").filter(w => w.length > 2 && !PARADAS.has(w)).map(w => w.slice(0, 6)));
+const tipoDe = s => limpar(s).split(" ").find(w => !PARADAS.has(w)) || "";
+// duas dicas que descrevem quase a mesma coisa não podem aparecer juntas (a pergunta ficaria ambígua)
+const comuns = (a, b) => { let n = 0; a.forEach(t => { if (b.has(t)) n++; }); return n; };
+function parecidas(a, b) {
+  const c = comuns(a, b), uniao = a.size + b.size - c;
+  return c >= 2 && uniao > 0 && c / uniao >= 0.5;
+}
+
 // Banco achatado, sem palavras repetidas dentro da mesma categoria
 const banco = (() => {
   const vistos = new Set(), lista = [];
@@ -40,7 +52,7 @@ const banco = (() => {
     const palavra = normalizar(x.palavra), chave = cat + "|" + palavra;
     if (!qtdLetras(palavra) || vistos.has(chave)) return;
     vistos.add(chave);
-    lista.push({ cat, palavra, dica: x.dica, pergunta: x.pergunta || "" });
+    lista.push({ cat, palavra, dica: x.dica, pergunta: x.pergunta || "", dicaN: limpar(x.dica), tk: termos(x.dica), tipo: tipoDe(x.dica) });
   }));
   // ordem fixa: o desafio do dia sorteia sempre a mesma lista, mesmo que o banco seja reorganizado
   return lista.sort((a, b) => a.cat < b.cat ? -1 : a.cat > b.cat ? 1 : a.palavra < b.palavra ? -1 : a.palavra > b.palavra ? 1 : 0);
@@ -66,19 +78,27 @@ function embaralhar(arr, rnd) {
   return a;
 }
 
-const textoPergunta = it => it.pergunta || "Qual termo é descrito por: “" + it.dica + "”?";
+const textoPergunta = it => it.pergunta || it.dica; // a dica já é a pergunta; o campo "pergunta" (opcional) tem prioridade
 
 function montarQuestao(item, rnd) {
   const nPal = item.palavra.split(" ").length, len = qtdLetras(item.palavra);
-  // alternativas erradas: mesma categoria, tamanho e nº de palavras parecidos, sem ser parte da resposta
-  const cand = banco.filter(x => x.cat === item.cat && x.palavra !== item.palavra && x.dica !== item.dica &&
-    !item.palavra.includes(x.palavra) && !x.palavra.includes(item.palavra));
+  // alternativas erradas: mesma categoria, sem ser parte da resposta nem ter dica igual/parecida (evita pergunta ambígua).
+  // Preferem o mesmo "tipo" (banda com banda, instrumento com instrumento), tamanho e nº de palavras parecidos.
+  const cand = banco.filter(x => x.cat === item.cat && x.palavra !== item.palavra && x.dicaN !== item.dicaN &&
+    !item.palavra.includes(x.palavra) && !x.palavra.includes(item.palavra) && !parecidas(item.tk, x.tk));
   const ranque = cand.map(x => ({
     p: x.palavra,
+    // menor nota = melhor alternativa errada: tamanho parecido, mesmo tipo e mesmo assunto (termos em comum na dica)
     s: Math.abs(qtdLetras(x.palavra) - len) + (x.palavra.split(" ").length === nPal ? 0 : 4) + rnd() * 5
+       - (x.tipo === item.tipo ? 4 : 0) - 3 * Math.min(comuns(item.tk, x.tk), 2)
   })).sort((a, b) => a.s - b.s);
   const erradas = [];
-  for (const c of ranque) { erradas.push(c.p); if (erradas.length === 3) break; }
+  // não põe duas alternativas "gêmeas" juntas (BEATLES e THE BEATLES)
+  for (const c of ranque) {
+    if (erradas.some(e => e.includes(c.p) || c.p.includes(e))) continue;
+    erradas.push(c.p); if (erradas.length === 3) break;
+  }
+  for (const c of ranque) { if (erradas.length === 3) break; if (!erradas.includes(c.p)) erradas.push(c.p); }
   const opcoes = embaralhar([item.palavra].concat(erradas), rnd);
   return { cat: item.cat, texto: textoPergunta(item), opcoes, correta: opcoes.indexOf(item.palavra) };
 }

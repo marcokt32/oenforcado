@@ -15,7 +15,7 @@ firebase.initializeApp(firebaseConfig);
 const messaging = firebase.messaging();
 
 // 🔥 IMPORTANTE: altere a versão quando fizer deploy
-const CACHE_NAME = "enforcado-51";
+const CACHE_NAME = "enforcado-52";
 
 const arquivos = [
   "/",
@@ -30,6 +30,7 @@ const arquivos = [
   "/deslizante.html",
   "/damas.html",
   "/campo-minado.html",
+  "/quiz.html",
   "/manifest.json",
   "/img/thumb-forca.svg",
   "/img/thumb-caca-palavras.svg",
@@ -41,6 +42,7 @@ const arquivos = [
   "/img/thumb-deslizante.svg",
   "/img/thumb-damas.svg",
   "/img/thumb-campo-minado.svg",
+  "/img/thumb-quiz.svg",
   "css/portal.css",
   "css/site-theme.css",
   "css/portal-shell.css",
@@ -58,6 +60,7 @@ const arquivos = [
   "css/tema.css",
   "css/damas.css",
   "css/campo-minado.css",
+  "css/quiz.css",
   "css/noticias.css",
   "js/portal.js",
   "js/sons.js",
@@ -75,6 +78,7 @@ const arquivos = [
   "js/deslizante.js",
   "js/damas.js",
   "js/campo-minado.js",
+  "js/quiz-jogo.js",
   "icons/icon-192.png",
   "icons/icon-512.png"
 ];
