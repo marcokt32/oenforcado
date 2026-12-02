@@ -3,7 +3,8 @@
  *
  * Como funciona:
  *  1. Este script roda ANTES de qualquer tag do Google e define o consentimento padrao como "negado".
- *  2. Google Analytics (gtag.js) e Google AdSense so sao carregados depois que o visitante aceita.
+ *  2. Google Analytics e Clarity so sao carregados depois que o visitante aceita. O AdSense sempre carrega
+ *     (v1.0.4): sem aceite, os anuncios sao nao personalizados (requestNonPersonalizedAds = 1).
  *  3. A escolha fica salva no navegador (localStorage) por 12 meses e pode ser alterada a qualquer
  *     momento pelo link "Gerenciar cookies" do rodape.
  *
@@ -27,9 +28,9 @@
     // Google no lugar do banner abaixo. Os demais continuam com o banner proprio.
     GOOGLE_CMP: false,
 
-    // false = quem recusa nao ve anuncios (mais conservador).
-    // true  = quem recusa ainda recebe anuncios limitados, sem cookies de personalizacao.
-    ANUNCIOS_SEM_CONSENTIMENTO: false
+    // true = o AdSense sempre carrega. Sem aceite de publicidade, os anuncios sao NAO personalizados.
+    // O aceite so controla personalizacao e rastreamento (GA, Clarity).
+    ANUNCIOS_SEM_CONSENTIMENTO: true
   };
 
   var w = window, d = document;
@@ -100,9 +101,15 @@
     if (carregado.adsense) { return; }
     carregado.adsense = true;
     var url = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + CONFIG.ADSENSE_CLIENT;
+    function injetar() {
+      // decide no momento da injeção, caso a pessoa tenha escolhido nesse intervalo
+      var s = estadoSalvo();
+      (w.adsbygoogle = w.adsbygoogle || []).requestNonPersonalizedAds = (s && s.p) ? 0 : 1;
+      injetarScript(url, true);
+    }
     // os anúncios do HTML já estão na fila (adsbygoogle.push) e aparecem quando o script chegar
-    if (d.readyState === "complete") { aoOcioso(function () { injetarScript(url, true); }, 2500); }
-    else { w.addEventListener("load", function () { aoOcioso(function () { injetarScript(url, true); }, 2500); }, { once: true }); }
+    if (d.readyState === "complete") { aoOcioso(injetar, 2500); }
+    else { w.addEventListener("load", function () { aoOcioso(injetar, 2500); }, { once: true }); }
   }
 
   function carregarGtag(a, p) {
@@ -267,7 +274,7 @@
 
     var link = el("a", { href: "/politica.html", text: "Política de Privacidade" });
     var texto = el("p", { "class": "cc-text" }, [
-      d.createTextNode("Usamos cookies para medir o uso do site (estatísticas) e exibir anúncios. Os não essenciais só são ativados se você permitir, e você pode mudar de ideia quando quiser. Saiba mais na "),
+      d.createTextNode("Usamos cookies para medir o uso do site (estatísticas) e personalizar anúncios. Os anúncios aparecem de qualquer forma, mas só serão personalizados, e as estatísticas só serão ativadas, se você permitir. Você pode mudar de ideia quando quiser. Saiba mais na "),
       link,
       d.createTextNode(".")
     ]);
@@ -296,7 +303,7 @@
       el("span", { "class": "cc-fixo", text: "Sempre ativos" })
     ]);
     var sa = linhaSwitch("cc-analytics", "Estatísticas", "Google Analytics e Microsoft Clarity: nos ajudam a entender quais jogos são mais usados, como as pessoas navegam e a melhorar o site.");
-    var sp = linhaSwitch("cc-publicidade", "Publicidade", "Google AdSense e Google Ads: exibem anúncios e medem seu desempenho, inclusive com base em visitas anteriores.");
+    var sp = linhaSwitch("cc-publicidade", "Publicidade personalizada", "O Google AdSense usa suas visitas anteriores para escolher anúncios mais relevantes. Se desativado, você ainda verá anúncios, mas não personalizados.");
     chkA = sa.input; chkP = sp.input;
 
     var salvar = el("button", { type: "button", "class": "cc-btn cc-btn-main", text: "Salvar preferências" });
